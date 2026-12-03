@@ -1,0 +1,21 @@
+# PCL — PokeCatch Local 离线版
+# 私人自用站点，禁止任何搜索引擎与自动化抓取收录。
+
+User-agent: *
+Disallow: /
+
+# AI 训练/索引爬虫（部分不遵守 robots，仅作声明）
+User-agent: GPTBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
