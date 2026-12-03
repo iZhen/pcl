@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-03T02:58:37.781Z",
-  "buildStamp": "20261203105831",
+  "generatedAt": "2026-12-03T03:51:31.627Z",
+  "buildStamp": "20261203115128",
   "source": "pokecatch-online.app boot.js BUILD 451b9f1a63 / app.6cf4932077.js",
   "patches": [
     {
@@ -100,6 +100,11 @@
     },
     {
       "label": "活动系统默认开启",
+      "file": "bundle/app.6cf4932077.js",
+      "hits": 1
+    },
+    {
+      "label": "CONFIG 不再深冻结（活动开关可写）",
       "file": "bundle/app.6cf4932077.js",
       "hits": 1
     },
@@ -266,7 +271,7 @@
     {
       "label": "app bundle + css + 注入脚本内容指纹",
       "file": "boot.js",
-      "stamp": "1a345116"
+      "stamp": "5a39cbc1"
     },
     {
       "label": "注入存档导入/导出 UI",

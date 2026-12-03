@@ -4,6 +4,8 @@
 // 每项活动：
 //   - 开关：写 CONFIG[key].ON / ENABLED（内存即时生效），并持久化到 localStorage['pcl-events']；
 //     下次打开页面时由 applySaved() 在 boot 后重新应用。
+//     注意：上游启动末尾会把 CONFIG 深冻结，冻结后写入无效。构建时已用补丁把 CONFIG
+//     从冻结名单摘掉（见 patch.mjs「CONFIG 不再深冻结」）；这里再以回读结果判断是否真的写上。
 //   - 重置：删除存档里该活动的进度键并保存，reload 后重新参与。
 //
 // 面板不再挂在设置页：原版设置页每次打开都会 innerHTML 重建侧栏，维护成本高。
@@ -26,12 +28,22 @@
     { key: 'CANDY_RUN',field: 'ON',      name: '糖果工坊',        save: ['candy'],          note: '宝可方块 / 糖果闯关' },
     { key: 'BLOC_BOSS',field: 'ON',      name: '宝可方块 Boss',   save: ['bloc'],           note: '味道主题 Boss 战' }
   ];
-  // 说明：只有部分活动 CONFIG 顶层带 ON 字段；WORLDBOSS/RAID/TOWER/CANDY_RUN/BLOC_BOSS
-  // 上游用时间窗或解锁条件控制，无原生 ON。对这些项，开关写入自己的覆盖表，
-  // 但游戏若没有读该字段则仅作记录；重置进度仍然有效。
+  // 说明：只有 EVENT/FETE/FETE15/ADVENT/ELITE 的 CONFIG 顶层带布尔开关；WORLDBOSS/RAID/
+  // TOWER/CANDY_RUN/BLOC_BOSS 上游用时间窗或解锁条件控制，没有可写的 ON 字段，面板里
+  // 不显示开关（显示 —），只保留重置。
 
   function cfg() { return window.__PCL__ && window.__PCL__.cfg; }
   function saveObj() { return window.__PCL__ && window.__PCL__.game && window.__PCL__.game.S; }
+
+  // 写 CONFIG 的活动开关。上游启动末尾会深冻结 CONFIG（build 里已把 CONFIG 从冻结名单
+  // 摘掉，正常情况下可写）；这里仍然以「写入后回读」为准，写不进去就返回 false，
+  // 由调用方提示，而不是让按钮看着变了、实际没生效。
+  function setField(a, on) {
+    var c = cfg();
+    if (!c || !c[a.key]) return false;
+    try { c[a.key][a.field] = on; } catch (e) { return false; }
+    return (!!c[a.key][a.field]) === on;
+  }
 
   function readPrefs() {
     try { return JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { return {}; }
@@ -46,14 +58,15 @@
     ACTS.forEach(function (a) {
       if (!c[a.key]) return;
       if (Object.prototype.hasOwnProperty.call(prefs, a.key)) {
-        c[a.key][a.field] = !!prefs[a.key];
-        changed = true;
+        changed = setField(a, !!prefs[a.key]) || changed;
       }
     });
     return changed;
   }
   var timer = setInterval(function () {
-    if (applySaved()) clearInterval(timer);
+    if (!cfg()) return;
+    applySaved();
+    clearInterval(timer);
   }, 100);
   setTimeout(function () { clearInterval(timer); }, 15000);
 
@@ -70,26 +83,37 @@
       return '<div class="pcl-ev-row" data-pcl-ev="' + i + '">' +
         '<div class="pcl-ev-main"><b>' + a.name + '</b>' +
         '<small>' + a.note + (s.native ? '' : '（上游无独立开关，建议用重置管理进度）') + '</small></div>' +
-        (s.native ? '<button type="button" class="pcl-ev-sw' + (s.on ? ' on' : '') + '" data-act-pclev="toggle" aria-pressed="' + s.on + '">' + (s.on ? '开启' : '关闭') + '</button>' : '<span class="pcl-ev-na">—</span>') +
+        (s.native ? '<button type="button" class="pcl-ev-sw' + (s.on ? ' on' : '') + '" data-act-pclev="toggle" aria-pressed="' + s.on + '" title="' + (s.on ? '点击关闭' : '点击开启') + '">' + s.label + '</button>' : '<span class="pcl-ev-na">—</span>') +
         '<button type="button" class="pcl-ev-rs" data-act-pclev="reset">重置</button>' +
         '</div>';
     }).join('');
     return '<h3>活动管理</h3>' +
-      '<p class="pcl-ev-tip">开关即时生效并保存在本浏览器；重置会清除该活动的领取/挑战记录（需刷新）。</p>' +
+      '<p class="pcl-ev-tip">开关即时写入游戏配置并保存在本浏览器；页签/入口的显隐需刷新页面才会更新。重置会清除该活动的领取与挑战记录（需刷新）。</p>' +
       rows +
       '<button type="button" class="ghost" data-act-pclev="close">关闭</button>';
+  }
+
+  function syncRow(row, a) {
+    var btn = row.querySelector('[data-act-pclev="toggle"]');
+    if (!btn) return;
+    var s = status(a);
+    btn.classList.toggle('on', s.on);
+    btn.textContent = s.label;
+    btn.title = s.on ? '点击关闭' : '点击开启';
+    btn.setAttribute('aria-pressed', String(s.on));
   }
 
   function onToggle(row) {
     var i = +row.getAttribute('data-pcl-ev'), a = ACTS[i], c = cfg();
     if (!a || !c || !c[a.key]) return;
-    var btn = row.querySelector('[data-act-pclev="toggle"]');
     var next = !(!!c[a.key][a.field]);
-    c[a.key][a.field] = next;
+    if (!setField(a, next)) {
+      window.alert('该活动的开关写不进去（配置被上游锁定），暂时无法在页面内切换。');
+      syncRow(row, a);
+      return;
+    }
     var prefs = readPrefs(); prefs[a.key] = next; writePrefs(prefs);
-    btn.classList.toggle('on', next);
-    btn.textContent = next ? '开启' : '关闭';
-    btn.setAttribute('aria-pressed', String(next));
+    syncRow(row, a);
   }
 
   // 标题页可能还没加载存档（game.S 为空），此时直接改持久化 JSON 里的进度键。
