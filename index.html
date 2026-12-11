@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="googlebot" content="noindex,nofollow,noarchive">
+  <meta name="application-name" content="Poke'Catch (离线版)">
+  <meta name="theme-color" content="#12141c">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <style>
+    html, body { margin: 0; background: #12141c; color: #e8ecf4; font-family: system-ui, sans-serif; }
+    /* 移动端：禁掉双击缩放（pinch 由下面的手势脚本拦）；同时关掉 iOS 的文字自动放大 */
+    html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    html[data-theme="light"], html[data-theme="light"] body { background: #e8ecf4; color: #1b2133; }
+    #boot-fail { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+    #boot-fail button { font: inherit; padding: 10px 20px; border-radius: 10px; border: 0; background: #ffcb05; color: #12141c; font-weight: 700; cursor: pointer; }
+    .nav-grp[data-grp="social"] { display: none !important; }
+    .pcl-mask { position: fixed; inset: 0; z-index: 100000; background: #000a; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .pcl-box { width: min(420px, 100%); background: #1b2133; color: #e8ecf4; border-radius: 14px; padding: 20px; display: grid; gap: 12px; }
+    .pcl-box h3 { margin: 0; font-size: 16px; }
+    .pcl-box p { margin: 0; font-size: 12px; opacity: .75; line-height: 1.5; }
+    .pcl-box .row { display: flex; gap: 8px; }
+    .pcl-box button, .pcl-box label { flex: 1; text-align: center; padding: 10px; border: 0; border-radius: 8px; background: #ffcb05; color: #12141c; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+    .pcl-box .ghost { background: #3a4258; color: #e8ecf4; }
+    .ti-legal .pcl-ts { opacity: .65; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  </style>
+  <script>
+    // 镜像站惩罚总闸门（Symbol.for("67gfl3")）：bundle 里 6 个特效模块 + 定时炸弹
+    // 都以它为先决条件（真值即 return），置 2 即整组失效。这里先置一次做双保险，
+    // 避免 boot.js 被浏览器缓存成旧版本时漏网；boot.js 里还有一处同款。
+    try { window[Symbol.for("67gfl3")] = 2; } catch (e) {}
+    // 移动端禁用双指缩放：Android 靠 viewport 的 maximum-scale/user-scalable，
+    // iOS 10+ 会忽略这两个值，只能在 capture 阶段拦掉多点 touch 与 Safari 私有 gesture 事件。
+    (function () {
+      var multi = function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); };
+      document.addEventListener('touchstart', multi, { capture: true, passive: false });
+      document.addEventListener('touchmove', multi, { capture: true, passive: false });
+      var gesture = function (e) { e.preventDefault(); };
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
+        document.addEventListener(t, gesture, { capture: true, passive: false });
+      });
+    })();
+    // 离线版：服务端账号痕迹一律清掉，确保蛋/野外判定走本地 roll
+    try { localStorage.removeItem('pokecatch-cloud-user'); } catch (e) {}
+    // 本地团体战：seed 只用于本地确定性生成，不对应官方数据
+    window.RAID_SECRET = { seed: 'pcl-offline', from: '2026-01-01', swaps: {}, themes: [], posters: null };
+    window.BOOT_FAIL = function () {
+      var box = document.createElement('div'), p = document.createElement('p'), b = document.createElement('button');
+      box.id = 'boot-fail'; p.textContent = '离线版加载失败，请刷新重试。'; b.textContent = '重试';
+      b.onclick = function () { location.reload(); };
+      box.appendChild(p); box.appendChild(b);
+      (document.body || document.documentElement).appendChild(box);
+    };
+  </script>
+  <script src="./bundle/save-ui.js?r=23a2ab88" defer></script>
+  <script src="./boot.js?r=23a2ab88" onerror="BOOT_FAIL()"></script>
+</head>
+<body></body>
+</html>
