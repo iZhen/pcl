@@ -34,6 +34,10 @@ html.player .arena,html.player .arena.phone{width:100vw;height:100vh;aspect-rati
 .bi-bar.bot{bottom:0;transform:translateY(100%);box-shadow:0 -2px 0 color-mix(in srgb,var(--c) 70%,transparent)}
 .bi-who{position:absolute;left:58%;opacity:0}
 .bi-trainer{display:block;image-rendering:pixelated;transform-origin:50% 100%;filter:drop-shadow(0 6px 0 rgba(0,0,0,.4))}
+/* a sprite of a single image (M.breathe: Mega Slowbro, no animated source with its own frames, 14/12) breathes like the game's
+   still art (css/style.css art-idle), on transform: the intro's own moves use scale; its still (.png) stays still */
+.bi-trainer.breathe[src*=".gif"]{animation:bi-breathe 2.6s ease-in-out infinite}
+@keyframes bi-breathe{50%{transform:scale(1.03,.97)}}
 .bi-sil{position:absolute;left:0;top:0;width:100%;image-rendering:pixelated;visibility:hidden;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--c) 80%,transparent))}
 .bi-trainer.sil{filter:brightness(0) drop-shadow(0 0 10px color-mix(in srgb,var(--c) 80%,transparent))}
 .bi-info{position:absolute;z-index:2;left:7%;top:50%;translate:0 -50%;display:flex;flex-direction:column;gap:4px;opacity:0;max-width:48%}
@@ -1012,7 +1016,7 @@ MONS.entei = { id: 244, w: 76, h: 69, feat: { x: 45.5, y: 20.5 }, name: 'Entei',
   h1: 'Entei : le volcan qui rôde', play: playBetes, scenes: [['johto-tour-cendree', 'Tour Cendrée'], ['johto-sentier-montagne', 'Route 42']] };
 MONS.suicune = { id: 245, w: 81, h: 72, feat: { x: 12, y: 31 }, name: 'Suicune', title: 'Pokémon légendaire · Niv. 100', type: ['Eau', '#6390F0'],
   h1: 'Suicune : le vent du nord qui rôde', play: playBetes, scenes: [['johto-lac-colere-v2', 'Lac Colère'], ['johto-route-glace-v2', 'Route de Glace']] };
-MONS['flagadoss-mega'] = { id: 70801, mate: 80, mch: true, w: 82, h: 60, size: .62, feat: { x: 34, y: 18 }, name: 'Méga-Flagadoss', title: 'Raid Méga · Niv. 100', type: ['Eau', '#6390F0'], type2: ['Psy', '#F95587'],
+MONS['flagadoss-mega'] = { id: 70801, mate: 80, mch: true, w: 53, h: 73, breathe: true, feat: { x: 32, y: 11 }, name: 'Méga-Flagadoss', title: 'Raid Méga · Niv. 100', type: ['Eau', '#6390F0'], type2: ['Psy', '#F95587'],
   h1: 'Méga-Flagadoss : la pêche sous la pluie (Raid Méga)', play: playMegaFlagadoss, scenes: [['06-pontons-peche', 'Route 12-13']] }; // a chapter's Mega raid (js/mega-chapters.js slowbronite, under the rain); mate: the base Flagadoss
 MONS.leviator = { id: 130, gif: '../assets/pokemon/art/shiny/130.gif', w: 102, h: 84, feat: { x: 24.5, y: 51.5 }, name: 'Léviator', title: 'Léviator rouge · Niv. 58', type: ['Eau', '#6390F0'],
   h1: 'Léviator rouge : la colère du lac', play: playLeviator, scenes: [['johto-lac-colere-v2', 'Lac Colère']] };
@@ -1117,7 +1121,10 @@ MONS.xerneas = { id: 716, w: 81, h: 96, feat: { x: 37, y: 30 }, name: 'Xerneas',
 MONS.yveltal = { id: 717, w: 113, h: 104, feat: { x: 45, y: 44 }, name: 'Yveltal', title: 'Pokémon légendaire · Niv. 100', type: ['Ténèbres', '#705746'], type2: ['Vol', '#A98FF3'],
   h1: 'Yveltal : la destruction au Repaire Team Flare', play: playKalosXY, scenes: [['yveltal-repaire-flare', 'Repaire Team Flare']] }; // by night (destruction), the same intro (KXY_V): the lair's heart, its great tree dead
 let M = MONS[PLAYER?.mon] || MONS[location.hash.slice(1)] || MONS.deoxys;
-const still = m => m.still || `../assets/pokemon/art/still/${m.id}.png`, gif = m => m.gif || `../assets/pokemon/art/${m.id}.gif`;
+// art redrawn under the same name: the game's revision (js/ui.js ART_REV), raised with it (14/12, #🐛-bugs koopao: the cached
+// Mega Slowbro of 28/11, Galarian Slowbro's, still played here while the battle showed the 08/12 one)
+const ART_REV = { 70801: 2 }, arv = id => ART_REV[id] ? `?r=${ART_REV[id]}` : '';
+const still = m => m.still || `../assets/pokemon/art/still/${m.id}.png${arv(m.id)}`, gif = m => m.gif || `../assets/pokemon/art/${m.id}.gif${arv(m.id)}`;
 // each sprite's pixels (RGBA, on its own grid): Deoxys rebuilds itself on it, Groudon comes out of the lava covered in it
 const SPRS = {}, SPR_READY = {};
 // the player loads only what its intro needs (the Latis: both)
@@ -1762,6 +1769,7 @@ function reset() {
     if (c.typec) { $('#ctype').style.background = c.typec; arena.style.setProperty('--c', c.typec); } $('#zone').textContent = c.zone ?? '';
     if (c.type2) { const t2 = $('#ctype2'); t2.textContent = c.type2; t2.style.background = c.typec2 || ''; t2.style.display = ''; } } // the game's card (a second type: both shown)
   layout();
+  mon.classList.remove('breathe'); void mon.offsetWidth; mon.classList.toggle('breathe', !!M.breathe); // its breathing again (cancelled above)
 }
 
 async function play() {
@@ -2642,7 +2650,7 @@ const PRM_D8 = [[-1, 0], [1, 0], [0, -1], [0, 1], [-.7, -.7], [.7, .7], [-.7, .7
 const PRM_F = {}, PRM_DK = ['#2e6296', '#1e4a7a', '#163c66', '#103054', '#0a2242', '#14406e'].map(u32); // its dark body under the water (Kyogre), its lines unlit
 function prmFrames(V) {
   return PRM_F[V.id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${V.id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${V.id}.gif${arv(V.id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0; const TU = V.tone.map(u32), DIM = u32(V.dim);
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const w = image.displayWidth, h = image.displayHeight;
       const c = prmMk(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0);
@@ -3732,7 +3740,7 @@ const mrqSrc = () => `../assets/bg/scenes/${$('#scene')?.value || 'rayquaza-mega
 // its animated sprite, frame by frame: its colours (c), white (w: its lines a pale jade)
 function mrqFrames(id) {
   return MRQ[id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0; const WH = u32('#ffffff'), WP = u32('#dcf4e6');
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const w = image.displayWidth, h = image.displayHeight;
       const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -4172,7 +4180,7 @@ function camProfile(keys, k) {
 const LATI_SPR = {}, LATI_GIF = {};
 // its animated sprite, frame by frame (decoded from the GIF): its glass skin moves as it does
 for (const id of [380, 381].filter(needs)) (async () => { try {
-  const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+  const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
   const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0;
   for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const c = document.createElement('canvas'); c.width = image.displayWidth; c.height = image.displayHeight;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); out.push({ d: x.getImageData(0, 0, c.width, c.height).data, mask: c, t0: t }); t += (image.duration || 80000) / 1000; image.close(); }
@@ -4514,7 +4522,7 @@ const mlaSrc = () => `../assets/bg/scenes/${$('#scene')?.value || 'latias-mega-i
 // colour, its eye lit, its front edge glowing), silhouettes for the glowing outline (jo / jr; o / r: the same, for mrqSpr)
 function mlaFrames(id, V) {
   return MLA['f' + id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = [], P = V.lit, mega = id > 1000; let t = 0, pts = null;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const w = image.displayWidth, h = image.displayHeight;
       const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -5052,7 +5060,7 @@ const kxyHsl = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 
 // rainbow (a), its outline glow (jo, jr), its shadow (k: black); its body's centre (mx, my) and its box (bb) per frame
 function kxyFrames(id, V) {
   return KXY['f' + id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = [], P = V.lit, U = Object.fromEntries(Object.entries(P).map(([k2, v]) => [k2, u32(v)])), X = V.key === 'xerneas'; let t = 0;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const w = image.displayWidth, h = image.displayHeight;
       const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -6538,7 +6546,7 @@ const KHO_LEGS = [249, 383, 382, 384, 483, 250, 484, 487, 643, 644]; // the lege
 // sways its body right across its canvas)
 function khoFrames(id) {
   return KHO['f' + id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0;
     const U = Object.fromEntries(Object.entries({ edge: '#ffffff', line: '#b89ce8', g0: '#fff2a0', g1: '#ffd84a', g2: '#e8a020', eye: '#a8ffd0', eye2: '#40d890', p0: '#fff2f8', p1: '#ffd6e8', p2: '#f0a8cc', w0: '#ffffff', w1: '#f4eeff', w2: '#e2d8f8', w3: '#cbbdec' }).map(([k2, v]) => [k2, u32(v)]));
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const w = image.displayWidth, h = image.displayHeight;
@@ -6886,7 +6894,7 @@ const LBIRDS = [
 const WFRAMES = {};
 function whiteFrames(id) {
   return WFRAMES[id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const c = document.createElement('canvas'); c.width = image.displayWidth; c.height = image.displayHeight;
       const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); const id = x.getImageData(0, 0, c.width, c.height), o = new Uint32Array(id.data.buffer);
@@ -7191,7 +7199,7 @@ const KVO_STC = ['#ffffff', '#eef3f8', '#d4dee8', '#b0bfce'].map(u32), KVO_STS =
 // per frame: its body's centre, its rows, the tips of its arms (its cannons: tl, tr)
 function kvoFrames(id) {
   return KVO['f' + id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0;
     const LIT = { e54545: '#ffffff', b33636: '#f3ece8', '802626': '#ddd0cb', '101010': '#c6aea8', '3f7f8c': '#90dae8', '285159': '#68bccc', '1d3a40': '#4a9cb0', '6ddcf2': '#5ce0ff',
       ffc44c: '#ffdc50', b38936: '#f2ba3a', '806226': '#d89a30', f29d49: '#ffb468', b37436: '#f29048', '805326': '#d07038', f8f8f8: '#ffffff' }; // its palette, lit
@@ -7526,7 +7534,7 @@ if (pre('hooh')) for (const b of HBEASTS) stillImg(b.id);
 // its animated sprite as golden frames (decoded from the GIF): its lines a deep amber, gold, a pale gold light
 const GFRAMES = {};
 async function goldFrames(id) {
-  try { const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+  try { const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const c = document.createElement('canvas'); c.width = image.displayWidth; c.height = image.displayHeight;
       const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); const id2 = x.getImageData(0, 0, c.width, c.height), o = new Uint32Array(id2.data.buffer);
@@ -8224,7 +8232,7 @@ const MPOOL = { y0: 82, y1: 112, x1: 184 }, MFLOOR = [117, 156]; // the cave's p
 const MTF = {};
 function mtFrames(id) {
   return MTF[id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0, ex = 29.5, ey = 18.5;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const w = image.displayWidth, h = image.displayHeight, c = document.createElement('canvas'); c.width = w; c.height = h;
       const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); const d = x.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h);
@@ -8637,7 +8645,7 @@ const mmxSrc = () => `../assets/bg/scenes/${$('#scene')?.value || MMX_VAR[M.mmx 
 // charged (h), and its silhouette in its light (jo / jr: the lit outline) and in its psychic colour (o / r: charged)
 function mmxFrames(id, V) {
   return MMX[id + V.k] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const w = image.displayWidth, h = image.displayHeight;
       const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -9182,7 +9190,7 @@ const BEAST = {
 // their animated sprites, decoded as Latias / Latios's (into LATI_GIF: latiSpr() then serves their frames)
 const BEAST_GIF = {};
 for (const id of [243, 244, 245].filter(needs)) BEAST_GIF[id] = (async () => { try {
-  const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+  const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
   const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0;
   for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const c = document.createElement('canvas'); c.width = image.displayWidth; c.height = image.displayHeight;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); out.push({ d: x.getImageData(0, 0, c.width, c.height).data, mask: c, t0: t }); t += (image.duration || 80000) / 1000; image.close(); }
@@ -9727,7 +9735,7 @@ const bPal = () => LBIRDS.find(b => b.id === M.id).pal; // the same colours as t
 const BFRAMES = {};
 function birdFrames(id) {
   return BFRAMES[id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = [], T4 = BIRD[id].tint.map(u32), K = u32('#04060a'); let t = 0;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }), w = image.displayWidth, h = image.displayHeight;
       const c = document.createElement('canvas'), k = document.createElement('canvas'); c.width = k.width = w; c.height = k.height = h;
@@ -10453,7 +10461,7 @@ const MDI_F = 150, MDI_S = .83, MDI_RX = 1.7, MDI_RY = 1, MDI_SPAN = 10, MDI_NEA
 // pink, its gems gold); silhouettes for the glowing outline (jo / jr: pink, read by mrqSpr as its lit outline)
 function mdiFrames(id) {
   return MDI[id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0; const U = {}; for (const k of ['#ffffff', '#ffe4f0', '#ffb6d4', '#eef0ff', '#d6d8f4', '#ff8a9a', GOLDP[2], '#f6e4f0']) U[k] = u32(k);
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const w = image.displayWidth, h = image.displayHeight;
       if (i % 2) { t += (image.duration || 80000) / 1000; image.close(); continue; } // every other frame (half the canvases), each held twice as long
@@ -10817,7 +10825,7 @@ const kdiCv = (w, h) => { const c = document.createElement('canvas'); c.width = 
 // the silhouettes of the glowing outline (jo / jr); per frame its body's centre (mx, my), its box, its jewels' pixels (gl)
 function kdiFrames(id) {
   return KDI[id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = [], car = id === 703, U = {}, u = col => U[col] ??= u32(col); let t = 0;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const w = image.displayWidth, h = image.displayHeight;
       if (i % 2) { t += (image.duration || 80000) / 1000; image.close(); continue; }
@@ -11219,7 +11227,7 @@ async function playMegaAbsol(short) {
   const barT = $('#barT'), barB = $('#barB'), o = { easing: 'cubic-bezier(.2,.8,.3,1)' };
   await mabPrep();
   const rest = { x: A.L0 + A.w / 2, y: A.T0 + A.hgt / 2 }, floor = A.T0 + A.hgt * .97, shiny = mchShiny(), aura = MAB_AURA[shiny ? 1 : 0];
-  lmbShow(false); mon.style.filter = ''; mon.src = `../assets/pokemon/art/${shiny ? 'shiny/' : ''}${M.id}.gif`; // its colours (shiny 1 time in 10), shown at its burst
+  lmbShow(false); mon.style.filter = ''; mon.src = `../assets/pokemon/art/${shiny ? 'shiny/' : ''}${M.id}.gif${arv(M.id)}`; // its colours (shiny 1 time in 10), shown at its burst
   bg.src = MAB_SRC; S.mode = 'mab';
   Object.assign(S, { mdark: 0, mstorm: 0, mwind: 0, mrain: 0, macc: 0, mdrops: [], msplash: [], mcx: 0, mthunder: [], mstrikeOn: false, mnext: 0, mdash: null, mroars: [], mblade: null, msil: 0, mhorn: 0, meyes: 0, mskid: 0, mfloor: floor, mrips: [] });
   const V = S.V = { on: false, base: true, ghost: false, x: rest.x, y: rest.y, s: 1, sqx: 1, rot: 0, glow: 1, water: null, fk: '' };
@@ -11327,7 +11335,7 @@ const LEV_SYM = new Image(); if (Object.keys(MONS).some(k => MONS[k].mch && pre(
 // shiny (a Mega raid's colour: the game passes &shiny=1; the workshop's box): its colours, then the game's shiny sparkle
 const mchShiny = () => !!M.mch && (PLAYER ? /^(1|true|yes)$/i.test(QP.get('shiny') || '') : !!LEV_SHINY_EL?.checked);
 const levShiny = () => !!levV().mega && mchShiny();
-const levCol = () => { const v = levV(); return v.mega ? `../assets/pokemon/art/${levShiny() ? 'shiny/' : ''}${M.id}.gif` : MONS.leviator.gif; };
+const levCol = () => { const v = levV(); return v.mega ? `../assets/pokemon/art/${levShiny() ? 'shiny/' : ''}${M.id}.gif${arv(M.id)}` : MONS.leviator.gif; };
 // the workshop's shiny box: shown for the chapters' Mega raids only (MONS[key].mch; the game passes &shiny=1); mchShiny(): this fight's colour
 const LEV_SHINY_EL = (() => { if (PLAYER) return null; const l = document.createElement('label'); l.innerHTML = '<input type="checkbox" id="levShiny"> Chromatique (1 fois sur 10)'; $('.row').appendChild(l);
   const c = l.querySelector('input'); c.checked = /^(1|true|yes)$/i.test(QP.get('shiny') || ''); c.onchange = () => { setPaused(false); play(); };
@@ -11982,7 +11990,7 @@ async function playMegaFlagadoss(short) {
   const rest = { x: A.L0 + A.w / 2, y: A.T0 + A.hgt / 2 }, floor = A.T0 + A.hgt * .97, shiny = mchShiny();
   // Route 12's piers: the sea on its own layer (its band only moves), the sun going
   bg.src = seaImg.src = MFL_SRC; seaImg.style.display = 'block'; seaImg.style.clipPath = `polygon(0% ${(MFL_SEA[0] / H * 100).toFixed(2)}%,100% ${(MFL_SEA[0] / H * 100).toFixed(2)}%,100% ${(MFL_EDGE / H * 100).toFixed(2)}%,0% ${(MFL_EDGE / H * 100).toFixed(2)}%)`;
-  lmbShow(false); mon.style.filter = ''; mon.src = `../assets/pokemon/art/${shiny ? 'shiny/' : ''}${M.id}.gif`; // its colours (shiny 1 time in 10), shown at its Mega Evolution's burst
+  lmbShow(false); mon.style.filter = ''; mon.src = `../assets/pokemon/art/${shiny ? 'shiny/' : ''}${M.id}.gif${arv(M.id)}`; // its colours (shiny 1 time in 10), shown at its Mega Evolution's burst
   S.mode = 'mfl'; Object.assign(S, { mwave: 1, mdark: .35, mcloud: 0, mcx: 0, mrain: .25, mracc: 0, mdrops: [], msplash: [], mrings: [], mripples: [], mbub: 0, mbx: rest.x, mfloat: { dip: 0, dx: 0, gone: 0, taut: false }, mpsy: null, mpsyR: [] });
   const V = S.V = { on: false, sil: true, base: true, ghost: false, x: rest.x, y: MFL_EDGE + A.hgt / 2 + 2, s: 1, sqx: 1, rot: 0, glow: 1, water: MFL_EDGE, pour: 0, fk: '' };
   anim(sun, [{ opacity: .12 }, { opacity: .12 }], 10);
@@ -14339,7 +14347,7 @@ const GIRA_WTIP = [[[-34, 0], [-46, 70], [-30, 140]], [[354, 0], [366, 70], [350
 const GIRA_P = {}, GIRA_F = {};
 const giraLoad = id => GIRA_P[id] ??= giraDecode(id).then(v => GIRA_F[id] = v);
 async function giraDecode(id) {
-  try { const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+  try { const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0;
     const RIM = u32(GIRA_RIM[id]), BODY = u32('#0c0818'), BODY2 = u32('#171028'), RED = u32('#d02848'), W0 = u32('#ffffff'), W1 = u32('#eee6fa'), W2 = u32('#c4b4e4');
     for (let i = 0; i < n; i++) {
@@ -15022,7 +15030,7 @@ const DPK_NIGHT = ['#262868', '#3c3274', '#4a3a78']; // Palkia's night (multipli
 const DPK_FR = {}, DPK_FV = {};
 function dpkFrames(id, tones) {
   return DPK_FR[id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = [], T3 = tones.map(u32); let t = 0;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const c = document.createElement('canvas'); c.width = image.displayWidth; c.height = image.displayHeight;
       const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); const id2 = x.getImageData(0, 0, c.width, c.height), o = new Uint32Array(id2.data.buffer);
@@ -15856,7 +15864,7 @@ function lacMeta(d, w, h, prev) {
   return { gem, top, bot };
 }
 for (const id of [480, 481, 482].filter(needs)) LAC_GIFP[id] = (async () => { try {
-  const m = Object.values(MONS).find(o => o.id === id), data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+  const m = Object.values(MONS).find(o => o.id === id), data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
   const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0, prev = { ...m.feat };
   for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const c = document.createElement('canvas'); c.width = m.w; c.height = m.h;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); const d = x.getImageData(0, 0, m.w, m.h).data, me = lacMeta(d, m.w, m.h, prev); prev = me.gem;
@@ -16534,7 +16542,7 @@ const LUNE_FR = {}, LUNE_FRV = {};
 const LUNE_KIND = { 488: (r, g2, b) => r > 150 && b > 100 && r - g2 > 45 ? 1 : 0, 491: (r, g2, b) => b > 150 && r < 120 && g2 > 100 ? 2 : r > 150 && g2 < 90 && b < 100 ? 3 : 0 };
 function luneFrames(id) {
   return LUNE_FR[id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = [], kindOf = LUNE_KIND[id]; let t = 0, w = 0, h = 0;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); w = image.displayWidth; h = image.displayHeight;
       const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0);
@@ -19352,7 +19360,7 @@ const kyuBox = (d, w, h) => { let x0 = w, x1 = -1, y0 = h, y1 = -1; for (let y =
 const KYU_FR = {}, KYU_FV = {};
 function kyuFrames(id, tones, rim) { // rim: its edge pixels in that colour (the fusions' silhouettes)
   return KYU_FR[id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = [], T3 = tones.map(u32), R = rim && u32(rim); let t = 0;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const c = document.createElement('canvas'), w = c.width = image.displayWidth, h = c.height = image.displayHeight;
       const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); const id2 = x.getImageData(0, 0, w, h), o = new Uint32Array(id2.data.buffer);
@@ -20420,7 +20428,7 @@ const TRK_BR = { x: 160, y: 66, rx: 118, ry: 50, floor: 112 }; // the breach in 
 const TRK_FR = {};
 function trkFrames(id) {
   return TRK_FR[id] ??= (async () => { try {
-    const data = await (await fetch(`../assets/pokemon/art/${id}.gif`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+    const data = await (await fetch(`../assets/pokemon/art/${id}.gif${arv(id)}`)).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
     const n = dec.tracks.selectedTrack.frameCount, out = [], T3 = ['#5c5044', '#463c32', '#342c24'].map(u32), R = u32(TRK_GOLD[2]); let t = 0;
     for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const c = document.createElement('canvas'), w = c.width = image.displayWidth, h = c.height = image.displayHeight;
       const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); const id2 = x.getImageData(0, 0, w, h), o = new Uint32Array(id2.data.buffer);
@@ -25950,7 +25958,7 @@ async function playMegaBlizzaroi(short) {
   const barT = $('#barT'), barB = $('#barB'), o = { easing: 'cubic-bezier(.2,.8,.3,1)' };
   await mbzPrep();
   const rest = { x: A.L0 + A.w / 2, y: A.T0 + A.hgt / 2 }, floor = A.T0 + A.hgt * .95, shiny = mchShiny(), aura = MBZ_AURA[shiny ? 1 : 0];
-  bg.src = mbzSrc(); lmbShow(false); mon.style.filter = ''; mon.src = `../assets/pokemon/art/${shiny ? 'shiny/' : ''}${M.id}.gif`;
+  bg.src = mbzSrc(); lmbShow(false); mon.style.filter = ''; mon.src = `../assets/pokemon/art/${shiny ? 'shiny/' : ''}${M.id}.gif${arv(M.id)}`;
   S.mode = 'mbz'; S.lripples = []; S.vroars = [];
   const Q = S.BZ = { wind: .3, wv: .3, dens: .15, white: .05, fog: 0, flakes: [], gusts: [], eyes: 0, flare: 0, burstFl: 0, blast: null, rest, floor,
     mound: { w: A.w * .46, h: 0, heave: 0, crack: 0, cracks: Array.from({ length: 5 }, (_, i) => { let x = (i - 2) * .3, y = .95; const p = [[x, y]]; for (let j = 0; j < 4; j++) { x += (Math.random() - .5) * .3; y -= .2 + Math.random() * .1; p.push([x, Math.max(0, y)]); } return p; }) },

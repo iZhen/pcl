@@ -16,7 +16,8 @@
     html[data-theme="light"], html[data-theme="light"] body { background: #e8ecf4; color: #1b2133; }
     #boot-fail { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
     #boot-fail button { font: inherit; padding: 10px 20px; border-radius: 10px; border: 0; background: #ffcb05; color: #12141c; font-weight: 700; cursor: pointer; }
-    .nav-grp[data-grp="social"] { display: none !important; }
+    /* 新版菜单已重排为 collection / activities 两组，Amis 为独立页签；隐藏仍依赖云账号的好友页签（市场由上游 MARKET.OPEN=!1 隐藏，交换为离线单机保留）。 */
+    #tabs [data-screen="friends"] { display: none !important; }
     .pcl-mask { position: fixed; inset: 0; z-index: 100000; background: #000a; display: flex; align-items: center; justify-content: center; padding: 20px; }
     .pcl-box { width: min(420px, 100%); background: #1b2133; color: #e8ecf4; border-radius: 14px; padding: 20px; display: grid; gap: 12px; }
     .pcl-box h3 { margin: 0; font-size: 16px; }
@@ -27,10 +28,10 @@
     .ti-legal .pcl-ts { opacity: .65; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
   </style>
   <script>
-    // 镜像站惩罚总闸门（Symbol.for("6m68mg")）：bundle 里 6 个特效模块 + 定时炸弹
+    // 镜像站惩罚总闸门（Symbol.for("jrt3yg")）：bundle 里 6 个特效模块 + 定时炸弹
     // 都以它为先决条件（真值即 return），置 2 即整组失效。这里先置一次做双保险，
     // 避免 boot.js 被浏览器缓存成旧版本时漏网；boot.js 里还有一处同款。
-    try { window[Symbol.for("6m68mg")] = 2; } catch (e) {}
+    try { window[Symbol.for("jrt3yg")] = 2; } catch (e) {}
     // 移动端禁用双指缩放：Android 靠 viewport 的 maximum-scale/user-scalable，
     // iOS 10+ 会忽略这两个值，只能在 capture 阶段拦掉多点 touch 与 Safari 私有 gesture 事件。
     (function () {
@@ -44,8 +45,6 @@
     })();
     // 离线版：服务端账号痕迹一律清掉，确保蛋/野外判定走本地 roll
     try { localStorage.removeItem('pokecatch-cloud-user'); } catch (e) {}
-    // 本地团体战：seed 只用于本地确定性生成，不对应官方数据
-    window.RAID_SECRET = { seed: 'pcl-offline', from: '2026-01-01', swaps: {}, themes: [], posters: null };
     window.BOOT_FAIL = function () {
       var box = document.createElement('div'), p = document.createElement('p'), b = document.createElement('button');
       box.id = 'boot-fail'; p.textContent = '离线版加载失败，请刷新重试。'; b.textContent = '重试';
@@ -54,8 +53,8 @@
       (document.body || document.documentElement).appendChild(box);
     };
   </script>
-  <script src="./bundle/save-ui.js?r=0f8e65a4" defer></script>
-  <script src="./boot.js?r=0f8e65a4" onerror="BOOT_FAIL()"></script>
+  <script src="./bundle/save-ui.js?r=05e9c9f3" defer></script>
+  <script src="./boot.js?r=05e9c9f3" onerror="BOOT_FAIL()"></script>
 </head>
 <body></body>
 </html>
