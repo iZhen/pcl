@@ -28,10 +28,10 @@
     .ti-legal .pcl-ts { opacity: .65; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
   </style>
   <script>
-    // 镜像站惩罚总闸门（Symbol.for("za12d2")）：bundle 里 6 个特效模块 + 定时炸弹
+    // 镜像站惩罚总闸门（Symbol.for("v3zs2t")）：bundle 里 6 个特效模块 + 定时炸弹
     // 都以它为先决条件（真值即 return），置 2 即整组失效。这里先置一次做双保险，
     // 避免 boot.js 被浏览器缓存成旧版本时漏网；boot.js 里还有一处同款。
-    try { window[Symbol.for("za12d2")] = 2; } catch (e) {}
+    try { window[Symbol.for("v3zs2t")] = 2; } catch (e) {}
     // 离线版：服务端账号痕迹一律清掉，确保蛋/野外判定走本地 roll
     try { localStorage.removeItem('pokecatch-cloud-user'); } catch (e) {}
     window.BOOT_FAIL = function () {
@@ -42,8 +42,8 @@
       (document.body || document.documentElement).appendChild(box);
     };
   </script>
-  <script src="./bundle/save-ui.js?r=30f28b8d" defer></script>
-  <script src="./boot.js?r=30f28b8d" onerror="BOOT_FAIL()"></script>
+  <script src="./bundle/save-ui.js?r=66c13eab" defer></script>
+  <script src="./boot.js?r=66c13eab" onerror="BOOT_FAIL()"></script>
 </head>
 <body></body>
 </html>
