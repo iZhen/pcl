@@ -930,15 +930,76 @@ html.player .arena,html.player .arena.phone{width:100vw;height:100vh;aspect-rati
 </main>
 <script>
 const W = 320, H = 180, $ = s => document.querySelector(s);
-// The animated sprites are read frame by frame with ImageDecoder, which Safari doesn't have (Julien 22/10 on his iPhone:
-// Lugia never seen in its intro; the birds, Ho-Oh, Mewtwo, Mew, Celebi, Jirachi, the red Gyarados alike): without it the
-// GIF's first frame, still, goes through the same recolouring (their silhouettes stand still instead of moving).
-// Rayquaza keeps its own fallback (new ImageDecoder there, see buildRay)
-const FrameDecoder = window.ImageDecoder || class {
-  constructor({ data, type }) { this.tracks = { selectedTrack: { frameCount: 1 }, ready: createImageBitmap(new Blob([data], { type })).then(b => { this.bmp = b; }) }; }
-  async decode() { await this.tracks.ready; const b = this.bmp, c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0);
-    return { image: Object.assign(c, { displayWidth: b.width, displayHeight: b.height, duration: 0, close() {} }) }; }
-};
+// The animated sprites are read frame by frame with ImageDecoder. Safari had none before 27.3 (14/12/2026), and 27.3's loses
+// the GIF's transparency (27/12, #🐛-bugs Rexxx: a pale block around every Pokémon; its frames come out opaque, black where
+// nothing is drawn). GifFrames, our own reader, takes over in both cases: a 1 × 1 transparent GIF tells, once a page.
+const gifAlpha = (() => { let p; return () => p ??= (async () => { try {
+  if (!window.ImageDecoder) return false;
+  const dec = new ImageDecoder({ data: Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), c => c.charCodeAt(0)), type: 'image/gif' });
+  const { image } = await dec.decode({ frameIndex: 0 }), c = document.createElement('canvas'); c.width = c.height = 1;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0); image.close(); return x.getImageData(0, 0, 1, 1).data[3] === 0;
+} catch { return false; } })(); })();
+// A GIF's frames, each drawn over the one before as the file asks (disposal, transparent colour, interlacing)
+class GifFrames {
+  constructor(buf) {
+    const d = this.d = new Uint8Array(buf), u16 = i => d[i] | d[i + 1] << 8, table = (i, n) => { const t = new Uint32Array(n); for (let k = 0; k < n; k++) t[k] = (0xff000000 | d[i + k * 3 + 2] << 16 | d[i + k * 3 + 1] << 8 | d[i + k * 3]) >>> 0; return t; };
+    if (d[0] !== 71 || d[1] !== 73 || d[2] !== 70) throw new Error('not a GIF');
+    this.w = u16(6); this.h = u16(8); this.list = []; this.at = -1;
+    let i = 13, glob = null, gce = {}; if (d[10] & 128) { const n = 2 << (d[10] & 7); glob = table(i, n); i += n * 3; }
+    const skip = () => { while (d[i]) i += d[i] + 1; i++; };
+    while (i < d.length && d[i] !== 0x3b) {
+      if (d[i] === 0x21) { if (d[i + 1] === 0xf9) gce = { disp: d[i + 3] >> 2 & 7, ms: u16(i + 4) * 10, clear: d[i + 3] & 1 ? d[i + 6] : -1 }; i += 2; skip(); }
+      else if (d[i] === 0x2c) { const f = { ...gce, x: u16(i + 1), y: u16(i + 3), w: u16(i + 5), h: u16(i + 7), lace: d[i + 9] & 64, pal: glob }, lc = d[i + 9]; i += 10; gce = {};
+        if (lc & 128) { const n = 2 << (lc & 7); f.pal = table(i, n); i += n * 3; }
+        f.at = i++; skip(); this.list.push(f); }
+      else break;
+    }
+    if (!this.list.length) throw new Error('no frame');
+    this.c = document.createElement('canvas'); this.c.width = this.w; this.c.height = this.h; this.g = this.c.getContext('2d', { willReadFrequently: true });
+    this.id = this.g.createImageData(this.w, this.h); this.px = new Uint32Array(this.id.data.buffer);
+  }
+  // the frame's colour numbers (LZW)
+  lzw(f) {
+    const d = this.d, n = f.w * f.h, out = new Uint8Array(n), min = d[f.at], end = (1 << min) + 1, pre = new Uint16Array(4096), suf = new Uint8Array(4096), st = new Uint8Array(4097);
+    for (let k = 0; k < 1 << min; k++) suf[k] = k;
+    let i = f.at + 1, left = 0, bits = 0, nb = 0, size = min + 1, next = end + 1, old = -1, first = 0, o = 0;
+    while (o < n) {
+      while (nb < size) { if (!left) { left = d[i++]; if (!left) return out; } bits |= d[i++] << nb; nb += 8; left--; }
+      let c = bits & (1 << size) - 1; bits >>>= size; nb -= size;
+      if (c === end) break; if (c === end - 1) { size = min + 1; next = end + 1; old = -1; continue; }
+      if (old < 0) { out[o++] = first = suf[c]; old = c; continue; }
+      const now = c; let s = 0; if (c > next) break; if (c === next) { st[s++] = first; c = old; }
+      while (c > end) { st[s++] = suf[c]; c = pre[c]; } st[s++] = first = suf[c];
+      while (s && o < n) out[o++] = st[--s];
+      if (next < 4096) { pre[next] = old; suf[next++] = first; if (next === 1 << size && size < 12) size++; }
+      old = now;
+    }
+    return out;
+  }
+  step() {
+    const { w, h, px, list } = this, was = list[this.at], f = list[++this.at];
+    if (was) for (let y = 0; y < was.h; y++) for (let x = 0; x < was.w; x++) { const X = was.x + x, Y = was.y + y; if (X >= w || Y >= h) continue; // what the frame before leaves behind
+      if (was.disp === 2) px[Y * w + X] = 0; else if (was.disp === 3) px[Y * w + X] = this.kept[Y * w + X]; }
+    if (f.disp === 3) this.kept = px.slice();
+    const src = this.lzw(f), rows = []; if (f.lace) for (const [a, b] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let y = a; y < f.h; y += b) rows.push(y);
+    for (let r = 0, j = 0; r < f.h; r++) { const Y = f.y + (f.lace ? rows[r] : r); for (let x = 0; x < f.w; x++, j++) { const v = src[j], X = f.x + x; if (v !== f.clear && X < w && Y < h) px[Y * w + X] = f.pal[v]; } }
+  }
+  frame(n) {
+    if (n < this.at) { this.at = -1; this.px.fill(0); } while (this.at < n) this.step();
+    this.g.putImageData(this.id, 0, 0); const ms = this.list[n].ms || 0;
+    return Object.assign(this.c, { displayWidth: this.w, displayHeight: this.h, duration: (ms > 10 ? ms : 100) * 1000, close() {} }); // 10 ms or less = 100, as browsers do
+  }
+}
+// ImageDecoder's own shape, the little these intros use (one canvas a file: drawn before the next frame is asked)
+class FrameDecoder {
+  constructor({ data, type }) {
+    this.tracks = { selectedTrack: { frameCount: 1 }, ready: gifAlpha().then(async ok => {
+      if (ok) { this.dec = new ImageDecoder({ data, type }); await this.dec.tracks.ready; this.tracks.selectedTrack = this.dec.tracks.selectedTrack; }
+      else { this.gif = new GifFrames(data); this.tracks.selectedTrack = { frameCount: this.gif.list.length }; }
+    }) };
+  }
+  async decode(o) { await this.tracks.ready; return this.dec ? this.dec.decode(o) : { image: this.gif.frame(o.frameIndex) }; }
+}
 const arena = $('#arena'), stage = $('#stage'), bg = $('#bg'), dark = $('#dark'), who = $('#who'), mon = $('#mon'), info = $('#info');
 const cv = $('#cv'), g = cv.getContext('2d'), fv = $('#fv'), f = fv.getContext('2d'), iris = $('#iris'), ig = iris.getContext('2d'), flash = $('#flash');
 // ---------- the Pokémon: sprite (its own pixel grid), its feature (Deoxys's crystal, Groudon's eye), card, scenes ----------
@@ -3157,7 +3218,7 @@ let RSIL = null, RGLOW = null;
 // its animated sprite, frame by frame (decoded from the GIF): far off, it swims, veiled by the distance
 let RFRAMES = null;
 if (needs(384)) (async () => { try {
-  const data = await (await fetch('../assets/pokemon/art/384.gif')).arrayBuffer(), dec = new ImageDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
+  const data = await (await fetch('../assets/pokemon/art/384.gif')).arrayBuffer(), dec = new FrameDecoder({ data, type: 'image/gif' }); await dec.tracks.ready;
   const n = dec.tracks.selectedTrack.frameCount, out = []; let t = 0;
   for (let i = 0; i < n; i++) { const { image } = await dec.decode({ frameIndex: i }); const c = document.createElement('canvas'); c.width = image.displayWidth; c.height = image.displayHeight;
     const x = c.getContext('2d'); x.drawImage(image, 0, 0);
@@ -3173,7 +3234,7 @@ if (needs(384)) (async () => { try {
     out.push({ c, sil, t0: t }); t += (image.duration || 80000) / 1000; image.close(); }
   RFRAMES = { frames: out, total: t };
 } catch { RFRAMES = null; } })();
-// fallback (no ImageDecoder): its still, dark, its yellow rings on a layer of their own
+// fallback (its GIF unread): its still, dark, its yellow rings on a layer of their own
 function buildRay() {
   const d = SPRS[384]; if (!d) return; RSIL = document.createElement('canvas'); RSIL.width = 110; RSIL.height = 98; RGLOW = document.createElement('canvas'); RGLOW.width = 110; RGLOW.height = 98;
   const sg2 = RSIL.getContext('2d'), gg = RGLOW.getContext('2d');
