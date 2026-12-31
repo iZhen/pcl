@@ -1181,6 +1181,8 @@ MONS.xerneas = { id: 716, w: 81, h: 96, feat: { x: 37, y: 30 }, name: 'Xerneas',
   h1: 'Xerneas : la vie revient au Repaire Team Flare', play: playKalosXY, scenes: [['xerneas-repaire-flare', 'Repaire Team Flare']] }; // by day (life): the lair's heart, its great tree in bloom
 MONS.yveltal = { id: 717, w: 113, h: 104, feat: { x: 45, y: 44 }, name: 'Yveltal', title: 'Pokémon légendaire · Niv. 100', type: ['Ténèbres', '#705746'], type2: ['Vol', '#A98FF3'],
   h1: 'Yveltal : la destruction au Repaire Team Flare', play: playKalosXY, scenes: [['yveltal-repaire-flare', 'Repaire Team Flare']] }; // by night (destruction), the same intro (KXY_V): the lair's heart, its great tree dead
+// Arceus in another form (24/12, the World boss's shiny one, of its edition's type): art = its sprite's id, shiny = its colours
+{ const a = PLAYER?.mon === 'arceus' && +QP.get('art'); if (a >= 493 && a <= 49317) { const d = `../assets/pokemon/art/${QP.get('shiny') ? 'shiny/' : ''}`; Object.assign(MONS.arceus, { gif: `${d}${a}.gif`, still: `${d}still/${a}.png`, ...(a === 49317 && { w: 69, h: 82 }) }); } }
 let M = MONS[PLAYER?.mon] || MONS[location.hash.slice(1)] || MONS.deoxys;
 // art redrawn under the same name: the game's revision (js/ui.js ART_REV), raised with it (14/12, #🐛-bugs koopao: the cached
 // Mega Slowbro of 28/11, Galarian Slowbro's, still played here while the battle showed the 08/12 one)
@@ -12551,6 +12553,10 @@ async function playSpiritomb(short) {
 // over the whole scene, which pulses once. It settles at its place, the card. No white flash anywhere: gold, eased.
 const AR_SRC = { sky: '../assets/bg/scenes/sinnoh-arceus-ciel-sombre-710x400.webp', skyLit: '../assets/bg/scenes/sinnoh-arceus-ciel-710x400.webp',
   top: '../assets/bg/scenes/sinnoh-arceus-sommet-sombre-710x400.webp', topLit: '../assets/bg/scenes/sinnoh-arceus-sommet-710x400.webp' };
+// The Arceus of a type (25/12, Julien « retoucher les intros pour qu'elles soient dans le même BG »): its fight's own summit
+// (js/scenes.js sinnoh-arceus-<type>), day and night alike, and the same sky in that summit's colours (arTyped)
+const AR_TYPED = PLAYER?.mon === 'arceus' && /^sinnoh-arceus-(?!sommet|ciel)/.test(PLAYER.scene) ? PLAYER.scene : '';
+if (AR_TYPED) { AR_SRC.skyLit = AR_SRC.sky; AR_SRC.top = AR_SRC.topLit = `../assets/bg/scenes/${AR_TYPED}-710x400.webp`; }
 if (pre('arceus')) for (const s of Object.values(AR_SRC)) sceneImg(s);
 const AR_OV = 80, AR_Y0 = -H;                   // the strip: the sky (grid y -180..0) above the summit (0..180), joined over 80 native rows
 const AR_EGG = { x: 160, y: -94 };              // its egg: the sky's centre, where its clouds spiral to (world, grid)
@@ -12594,6 +12600,21 @@ async function arFrames() {
 }
 // the strip the camera tilts over: the sky above, the summit below; the summit's top rows mirrored above it and blended
 // into the sky's bottom (the summit's own frame, at the end, is its image exactly: the battle's scene)
+// The sky repainted with the summit's own sky: each shade takes the colour of the same rank (dark to light) there, so its
+// clouds keep their flat pixels. AR.ramp: that sky's colours by rank (0-1), for the creations' silhouettes
+function arTyped(sky, top) {
+  const read = im => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); return [c, x, x.getImageData(0, 0, c.width, c.height)]; };
+  const lum = (d, i) => Math.round(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11);
+  const [, , T] = read(top), from = [], tw2 = T.width, th = Math.round(T.height * .42);
+  for (let y = 0; y < th; y += 2) for (let x = Math.round(tw2 * .16); x < tw2 * .84; x += 2) { const i = (y * tw2 + x) * 4; from.push([lum(T.data, i), T.data[i], T.data[i + 1], T.data[i + 2]]); }
+  from.sort((a, b) => a[0] - b[0]);
+  AR.ramp = q => { const n = from.length, c = Math.round(q * (n - 1)), w = Math.round(n * .012), o = [0, 0, 0]; let k = 0; for (let i = Math.max(0, c - w); i <= Math.min(n - 1, c + w); i += 3) { k++; for (let j = 0; j < 3; j++) o[j] += from[i][j + 1]; } return o.map(v => Math.round(v / k)); };
+  const [c, x, S] = read(sky), d = S.data, hist = new Array(256).fill(0); for (let i = 0; i < d.length; i += 4) hist[lum(d, i)]++;
+  const bare = hist.indexOf(Math.max(...hist)) + 7, clouds = hist.reduce((n, v, l) => n + (l > bare ? v : 0), 0); // the bare sky (its few near shades): one colour; its clouds by rank
+  let sum = 0; const map = hist.map((n, l) => { if (l <= bare) return AR.ramp(.12); const q = .2 + .79 * (sum + n / 2) / clouds; sum += n; return n ? AR.ramp(q) : null; });
+  for (let i = 0; i < d.length; i += 4) { const m = map[lum(d, i)]; d[i] = m[0]; d[i + 1] = m[1]; d[i + 2] = m[2]; }
+  x.putImageData(S, 0, 0); return c;
+}
 function arStrip(sky, top) {
   const c = document.createElement('canvas'); c.width = PW; c.height = PH * 2; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   x.fillStyle = '#0a1238'; x.fillRect(0, 0, PW, PH * 2); if (sky) x.drawImage(sky, 0, 0, PW, PH);
@@ -12607,7 +12628,7 @@ function arStrip(sky, top) {
 function arCreSil(id) {
   const im = stillImg(id); if (!im.naturalWidth) return null; const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const id2 = x.getImageData(0, 0, w, h), o = new Uint32Array(id2.data.buffer), out = new Uint32Array(o.length);
-  const op = j => (o[j] >>> 24) > 40, E = u32('#c0d0ff'), L2 = u32('#3e4e8c'), D2 = u32('#222c58');
+  const op = j => (o[j] >>> 24) > 40, hx = q => '#' + AR.ramp(q).map(v => v.toString(16).padStart(2, '0')).join(''), [E, L2, D2] = (AR.ramp ? [hx(.99), hx(.6), hx(.25)] : ['#c0d0ff', '#3e4e8c', '#222c58']).map(u32);
   for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const j = y * w + i; if (!op(j)) continue; const v = o[j], lm = ((v & 255) * .3 + (v >> 8 & 255) * .59 + (v >> 16 & 255) * .11) / 255;
     out[j] = i === 0 || y === 0 || i === w - 1 || y === h - 1 || !op(j - 1) || !op(j + 1) || !op(j - w) || !op(j + w) ? E : lm > .55 ? L2 : D2; }
   o.set(out); x.putImageData(id2, 0, 0); return { cv: c, w, h };
@@ -12618,7 +12639,7 @@ async function arLoad() {
   if (!AR.fr && SPRS[493]) { const col = new Uint32Array(new Uint8ClampedArray(SPRS[493]).buffer); AR.fr = { frames: [{ col, ink: arEdge(col.map(arInk), m.w, m.h), t0: 0 }], total: 1000 }; } // no decoder: its still
   if (SPRS[493]) { const d = SPRS[493]; let far = 0; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (d[(y * m.w + x) * 4 + 3] > 40) far = Math.max(far, Math.hypot(x - AR_HUB.x, y - AR_HUB.y)); AR.far = far; }
   const [sky, skyLit, top, topLit] = await Promise.all([AR_SRC.sky, AR_SRC.skyLit, AR_SRC.top, AR_SRC.topLit].map(sceneImg));
-  AR.dark = arStrip(sky, top); AR.lit = arStrip(skyLit, topLit);
+  if (AR_TYPED && sky && top) AR.dark = AR.lit = arStrip(arTyped(sky, top), top); else { AR.dark = arStrip(sky, top); AR.lit = arStrip(skyLit, topLit); }
   { const d = new Uint32Array(AR.dark.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, PW, PH).data.buffer); AR.stars = []; // stars where the sky is bare (not on its clouds)
     for (let n = 0; n < 6000 && AR.stars.length < 70; n++) { const sx = Math.random() * W, sy = Math.random() * 172, v = d[(sy * KY | 0) * PW + (sx * KX | 0)], lm = (v & 255) * .3 + (v >> 8 & 255) * .59 + (v >> 16 & 255) * .11;
       if (lm < 42) AR.stars.push({ x: sx, y: AR_Y0 + sy, ph: Math.random() * 6.3, sp: 260 + Math.random() * 600, b: Math.random() < .3 }); } }
@@ -26104,7 +26125,7 @@ function pick(key) {
   $('#title').textContent = M.h1;
   $('#scene').innerHTML = M.scenes.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
   if (PLAYER?.scene && M.scenes.some(([v]) => v === PLAYER.scene)) $('#scene').value = PLAYER.scene;
-  else if (PLAYER?.scene && (M.play === playLati || M.play === playBetes || M === MONS.mesprit)) { $('#scene').insertAdjacentHTML('afterbegin', `<option value="${PLAYER.scene}"></option>`); $('#scene').value = PLAYER.scene; }
+  else if (PLAYER?.scene && (M.play === playLati || M.play === playBetes || M === MONS.mesprit || AR_TYPED)) { $('#scene').insertAdjacentHTML('afterbegin', `<option value="${PLAYER.scene}"></option>`); $('#scene').value = PLAYER.scene; }
   document.querySelectorAll('.note[data-mon]').forEach(n => { n.hidden = n.dataset.mon !== (key === 'latios' ? 'latias' : key.startsWith('regi') && key !== 'regigigas' ? 'regi' : ['raikou', 'entei', 'suicune'].includes(key) ? 'betes' : BIRD_KEYS.includes(key) ? 'oiseaux' : LAC_KEYS.includes(key) ? 'lacs' : key); });
   setScene();
 }
